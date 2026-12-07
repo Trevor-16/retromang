@@ -269,15 +269,15 @@
                     </label>
                     <label class="flex items-center gap-2 text-xs text-gray-300 font-arcade">MIINID:
                         <select id="mines-count" class="bg-zinc-900 text-arcade-neonPink font-vt text-lg px-2 py-1 rounded border border-purple-700">
-                            <option value="1">1 miin</option><option value="3" selected>3 miini</option>
-                            <option value="5">5 miini</option><option value="10">10 miini</option>
+                            <option value="3">3 miini</option><option value="5">5 miini</option>
+                            <option value="10" selected>10 miini</option><option value="15">15 miini</option><option value="20">20 miini</option>
                         </select>
                     </label>
                 </div>
                 <div id="mines-grid" class="grid grid-cols-5 gap-1.5 sm:gap-2 my-auto max-w-[380px] mx-auto w-full" aria-label="Miinilaud"></div>
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-black/60 p-3 rounded-xl border border-purple-900">
                     <div><div class="text-[10px] text-gray-400 font-arcade">VÕIMALIK VÄLJAMAKSE</div>
-                        <div id="mines-multiplier" class="text-arcade-neonYellow font-vt text-2xl">1,00× · 25 münti</div></div>
+                        <div id="mines-multiplier" class="text-arcade-neonYellow font-vt text-2xl">0,10&times; &middot; 2 m&uuml;nti</div></div>
                     <button id="mines-action-btn" type="button" class="px-4 sm:px-6 py-3 bg-arcade-neonYellow text-black font-arcade text-[10px] sm:text-xs rounded-xl neon-box-yellow font-bold">ALUSTA VOORU</button>
                 </div>
                 <p id="mines-status" class="text-center text-sm text-gray-300" aria-live="polite">Miin kaotab panuse. Turvaruudud suurendavad võimalikku mündiväljamakset.</p>
@@ -289,7 +289,7 @@
         const multiplierEl = document.getElementById('mines-multiplier');
         const statusEl = document.getElementById('mines-status');
         const actionButton = document.getElementById('mines-action-btn');
-        const state = { playing: false, ended: false, bet: 25, mineCount: 3, mines: new Set(), revealed: 0, multiplier: 1 };
+        const state = { playing: false, ended: false, bet: 25, mineCount: 3, mines: new Set(), revealed: 0, multiplier: 0.1 };
 
         function payout() {
             return Math.floor(state.bet * state.multiplier);
@@ -352,7 +352,8 @@
             state.revealed++;
             cell.className = 'aspect-square min-h-10 bg-cyan-950/80 border-2 border-arcade-neonCyan rounded-lg flex items-center justify-center text-arcade-neonCyan text-lg';
             cell.innerHTML = '<i class="fa-solid fa-gem"></i>';
-            state.multiplier = 1 + state.revealed * state.mineCount * 0.1;
+            const growthPerSafeTile = 0.125 + state.mineCount * 0.025;
+            state.multiplier = 0.1 + state.revealed * growthPerSafeTile;
             updateMultiplier();
                 statusEl.textContent = `${state.revealed} turvalist ruutu. Võimalik väljamakse on ${payout()} münti.`;
             if (state.revealed === 25 - state.mineCount) cashOut();
@@ -372,7 +373,7 @@
                 betInput.focus();
                 return;
             }
-            if (![1, 3, 5, 10].includes(mineCount)) {
+            if (![3, 5, 10, 15, 20].includes(mineCount)) {
                 statusEl.textContent = 'Vali loendist kehtiv miinide arv.';
                 return;
             }
@@ -386,7 +387,7 @@
             state.bet = bet;
             state.mineCount = mineCount;
             state.revealed = 0;
-            state.multiplier = 1;
+            state.multiplier = 0.1;
             state.mines.clear();
             while (state.mines.size < mineCount) state.mines.add(Math.floor(Math.random() * 25));
             betInput.disabled = true;
@@ -421,7 +422,7 @@
 
     function initFlappyBird(session) {
         CONTAINER.innerHTML = `
-            <div class="relative w-full h-full min-h-[260px] bg-gradient-to-b from-sky-950 to-indigo-950 overflow-hidden cursor-pointer select-none" id="flappy-area">
+            <div class="relative w-full h-full min-h-[260px] bg-gradient-to-b from-sky-950 to-indigo-950 overflow-hidden cursor-pointer select-none" id="flappy-area" role="button" aria-label="Tap to flap" tabindex="0" style="touch-action:none;min-height:min(260px,52dvh)">
                 <div id="fb-score" class="absolute top-3 left-3 font-arcade text-xs sm:text-sm text-arcade-neonYellow z-10">PUNKTE: 0</div>
                 <div id="fb-bird" class="absolute w-10 h-8 flex flex-col justify-between p-1 rounded-sm shadow-xl" style="background:#ffe600;border:2px solid #000" aria-hidden="true">
                     <div class="flex justify-between items-center"><div class="w-2.5 h-2.5 bg-black rounded-full"></div><div class="w-3.5 h-2 bg-orange-500"></div></div>
@@ -430,12 +431,14 @@
                 <div id="fb-start-msg" class="absolute inset-0 flex items-center justify-center font-arcade text-xs sm:text-sm text-white text-center px-4 bg-black/60">
                     VAJUTA TÜHIKUT VÕI KLIKI ALUSTAMISEKS
                 </div>
+                <button id="fb-flap" type="button" class="absolute bottom-3 right-3 z-20 px-5 py-4 rounded-lg bg-arcade-neonYellow text-black font-arcade text-[10px] shadow-lg active:scale-95">LEND!</button>
             </div>`;
 
         const area = document.getElementById('flappy-area');
         const bird = document.getElementById('fb-bird');
         const scoreEl = document.getElementById('fb-score');
         const startMessage = document.getElementById('fb-start-msg');
+        const flapButton = document.getElementById('fb-flap');
         const pipes = [];
         let birdY = 0;
         let velocity = 0;
@@ -519,7 +522,13 @@
         }
 
         session.listen(area, 'pointerdown', (event) => {
+            if (event.target === flapButton) return;
             event.preventDefault();
+            flap();
+        });
+        session.listen(flapButton, 'pointerdown', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
             flap();
         });
         session.listen(window, 'keydown', (event) => {
@@ -930,14 +939,14 @@
         const scoreEl=document.getElementById('plinko-score');
         const betInput=document.getElementById('plinko-bet');
         const playButton=document.getElementById('plinko-play');
-        const multipliers=[0,0.5,1,2,5,10];
-        const zoneColors=['#2563eb','#9333ea','#db2777','#f97316','#ffe600','#a3e635'];
+        const multipliers=[10,5,3,2,1,0.5,0.3,0.5,1,2,3,5,10];
+        const zoneColors=multipliers.map((value)=>value>=5?'#f97316':value>=2?'#db2777':value>=1?'#9333ea':'#2563eb');
         const pegs=[];
-        for(let row=0;row<9;row++){
-            const count=row===0?5:7+row;
+        for(let row=0;row<12;row++){
+            const count=row+1;
             for(let i=0;i<count;i++){
-                const spacing=430/(count+1);
-                pegs.push({x:spacing*(i+1)+(row%2?spacing/2:0),y:42+row*30,r:4});
+                const spacing=30;
+                pegs.push({x:215-(count-1)*spacing/2+i*spacing,y:24+row*21,r:4});
             }
         }
         let ball=null;
@@ -947,11 +956,11 @@
         function draw(){
             ctx.fillStyle='#020617';ctx.fillRect(0,0,430,380);
             ctx.strokeStyle='#7c3aed';ctx.lineWidth=2;
-            ctx.beginPath();ctx.moveTo(12,330);ctx.lineTo(12,360);ctx.moveTo(418,330);ctx.lineTo(418,360);ctx.stroke();
+            ctx.beginPath();ctx.moveTo(215,18);ctx.lineTo(40,300);ctx.moveTo(215,18);ctx.lineTo(390,300);ctx.stroke();
             pegs.forEach(p=>{ctx.fillStyle='#00f0ff';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(0,240,255,.35)';ctx.stroke();});
             const zoneWidth=430/multipliers.length;
-            multipliers.forEach((value,index)=>{const x=index*zoneWidth;ctx.fillStyle=zoneColors[index];ctx.fillRect(x,330,zoneWidth-2,50);ctx.fillStyle=index===4?'#111827':'#ffffff';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(value+'×',x+zoneWidth/2,358);});
-            if(ball){ctx.fillStyle='#ffe600';ctx.beginPath();ctx.arc(ball.x,ball.y,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ff007f';ctx.lineWidth=2;ctx.stroke();}
+            multipliers.forEach((value,index)=>{const x=index*zoneWidth;ctx.fillStyle=zoneColors[index];ctx.fillRect(x,300,zoneWidth-2,65);ctx.fillStyle='#ffffff';ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillText(value+'x',x+zoneWidth/2,336);});
+            if(ball){ctx.fillStyle='#ffe600';ctx.beginPath();ctx.arc(ball.x,ball.y,4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ff007f';ctx.lineWidth=1.5;ctx.stroke();}
         }
 
         function finish(){
@@ -978,7 +987,7 @@
             bet=requestedBet;
             session.ended=false;
             running=true;
-            ball={x:215+(Math.random()*20-10),y:18,vx:(Math.random()*1.2-.6),vy:1.8};
+            ball={x:215+(Math.random()*6-3),y:19,vx:(Math.random()*.4-.2),vy:1.8};
             statusEl.textContent='PALL LANGEB · PANUS ON MÄNGUS';
             scoreEl.textContent='VÄLJAMAKSE: ?';
             betInput.disabled=true;
@@ -1000,18 +1009,23 @@
             for(const peg of pegs){
                 const dx=ball.x-peg.x,dy=ball.y-peg.y;
                 const distance=Math.sqrt(dx*dx+dy*dy);
-                if(distance<12){
+                if(distance<8.5){
                     const nx=distance?dx/distance:1,ny=distance?dy/distance:-1;
                     const dot=ball.vx*nx+ball.vy*ny;
                     ball.vx-=1.8*dot*nx;
                     ball.vy-=1.8*dot*ny;
-                    ball.vx+=(Math.random()-.5)*1.1;
+                    ball.vx+=(Math.random()-.5)*.45;
                     if(ball.vy<1)ball.vy=1;
-                    ball.x=peg.x+nx*13;ball.y=peg.y+ny*13;
+                    ball.x=peg.x+nx*8.5;ball.y=peg.y+ny*8.5;
                 }
             }
-            if(ball.y>=322){ball.y=322;ball.vy=0;ball.vx*=.75;}
-            if(ball.y>=322&&(Math.abs(ball.vx)<.35||ball.x<20||ball.x>410)){finish();}
+            const funnelHalfWidth=Math.min(175,Math.max(12,(ball.y-20)*0.62));
+            const leftRail=215-funnelHalfWidth+4;
+            const rightRail=215+funnelHalfWidth-4;
+            if(ball.x<leftRail){ball.x=leftRail;ball.vx=Math.abs(ball.vx)*.55;}
+            if(ball.x>rightRail){ball.x=rightRail;ball.vx=-Math.abs(ball.vx)*.55;}
+            if(ball.y>=292){ball.y=292;ball.vy=0;ball.vx*=.75;}
+            if(ball.y>=292&&(Math.abs(ball.vx)<.35||ball.x<20||ball.x>410)){finish();}
             draw();
         });
 
