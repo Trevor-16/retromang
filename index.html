@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="et" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIXEL ARCADE – Retromängud ja mündid</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'arcade': ['"Press Start 2P"', 'monospace'],
+                        'vt': ['"VT323"', 'monospace'],
+                        'sans': ['"Outfit"', 'sans-serif']
+                    },
+                    colors: {
+                        arcade: {
+                            dark: '#030008',
+                            panel: '#0d041a',
+                            neonPink: '#ff007f',
+                            neonCyan: '#00f0ff',
+                            neonYellow: '#ffe600',
+                            neonPurple: '#9d00ff',
+                            darkCard: '#120726'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html {
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #030008;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+
+        #game-modal:not(.hidden) {
+            overflow-y: auto;
+        }
+
+        #game-modal > .arcade-glass {
+            width: min(calc(100vw - 2rem), 1280px);
+            height: min(calc(100dvh - 2rem), 960px);
+            max-width: none;
+            max-height: calc(100dvh - 2rem);
+            overflow: hidden;
+        }
+
+        #coin-modal:not(.hidden) {
+            overflow-y: auto;
+        }
+
+        #coin-modal > .arcade-glass {
+            max-height: calc(100dvh - 2rem);
+            overflow-y: auto;
+        }
+
+        #game-container {
+            min-height: 0;
+            height: auto;
+            flex: 1 1 auto;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        button, input, select {
+            touch-action: manipulation;
+        }
+
+        #flappy-area, #pongCanvas {
+            touch-action: none;
+        }
+
+        .font-arcade {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .font-vt {
+            font-family: 'VT323', monospace;
+        }
+
+        .arcade-glass {
+            background: rgba(18, 7, 38, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(157, 0, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .neon-text-pink {
+            text-shadow: 0 0 8px rgba(255, 0, 127, 0.8), 0 0 20px rgba(255, 0, 127, 0.4);
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 8px rgba(0, 240, 255, 0.8), 0 0 20px rgba(0, 240, 255, 0.4);
+        }
+        .neon-text-yellow {
+            text-shadow: 0 0 8px rgba(255, 230, 0, 0.8), 0 0 20px rgba(255, 230, 0, 0.4);
+        }
+
+        .neon-box-pink {
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.5), inset 0 0 15px rgba(255, 0, 127, 0.2);
+            border: 2px solid #ff007f;
+        }
+        .neon-box-cyan {
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.5), inset 0 0 15px rgba(0, 240, 255, 0.2);
+            border: 2px solid #00f0ff;
+        }
+        .neon-box-yellow {
+            box-shadow: 0 0 15px rgba(255, 230, 0, 0.5), inset 0 0 15px rgba(255, 230, 0, 0.2);
+            border: 2px solid #ffe600;
+        }
+
+        .crt::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            z-index: 9999;
+            background-size: 100% 3px, 4px 100%;
+            pointer-events: none;
+            opacity: 0.5;
+            transition: opacity 0.3s;
+        }
+        .crt.off::before {
+            opacity: 0;
+        }
+
+        .bg-grid {
+            background-image: 
+                linear-gradient(to right, rgba(157, 0, 255, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(157, 0, 255, 0.08) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        @keyframes pulse-coin {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+        .coin-animate {
+            animation: pulse-coin 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="crt min-h-screen flex flex-col bg-grid">
+
+    <!-- Toast Notification for Coins -->
+    <div id="coin-toast" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 arcade-glass px-5 py-3 rounded-xl border-2 border-arcade-neonYellow flex items-center gap-3 shadow-2xl">
+        <i class="fa-solid fa-coins text-arcade-neonYellow text-xl animate-bounce"></i>
+        <div>
+            <div class="font-arcade text-xs text-arcade-neonYellow" id="toast-title">MÜNDID LISATUD!</div>
+            <div class="text-white text-sm" id="toast-desc">+50 münti lisatud sinu rahakotti!</div>
+        </div>
+    </div>
+
+    <header class="sticky top-0 z-50 bg-arcade-dark/90 backdrop-blur-md border-b border-arcade-neonPurple/40">
+        <div class="max-w-7xl mx-auto px-2 sm:px-4 h-20 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-2 sm:space-x-3 min-w-0">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 shrink-0 bg-gradient-to-br from-arcade-neonPink to-arcade-neonPurple rounded-xl flex items-center justify-center font-arcade text-white text-lg neon-box-pink transform rotate-3 hover:rotate-6 transition-transform">
+                    P
+                </div>
+                <div>
+                    <span id="player-profile-label" class="font-arcade text-[10px] sm:text-xl neon-text-pink block tracking-wider">PIXEL<span class="neon-text-cyan">ARCADE</span></span>
+                    <span class="text-[10px] sm:text-xs font-vt tracking-widest text-arcade-neonYellow">RETRO MÄNGUKESKUS</span>
+                </div>
+            </div>
+
+            <nav class="hidden md:flex items-center space-x-6 text-lg font-semibold tracking-wide"><button type="button" data-game-category="skill" aria-controls="skill-games" aria-pressed="true" onclick="showGameCategory('skill')" class="hover:text-arcade-neonCyan text-arcade-neonCyan">OSKUSMÄNGUD</button><button type="button" data-game-category="luck" aria-controls="luck-games" aria-pressed="false" onclick="showGameCategory('luck')" class="hover:text-arcade-neonPink text-gray-300">ÕNNEMÄNGUD</button></nav>
+
+            <div class="flex items-center space-x-2 sm:space-x-4 shrink-0">
+                <!-- Coin Wallet Display -->
+                <button type="button" onclick="openCoinModal()" aria-label="Ava mündiboonuse aken" class="px-3 py-1.5 rounded-lg bg-yellow-500/10 border border-arcade-neonYellow/50 text-arcade-neonYellow font-vt text-lg sm:text-xl flex items-center gap-2 neon-box-yellow">
+                    <i class="fa-solid fa-coins"></i> <span id="coin-balance">500</span>
+                </button>
+                <button onclick="toggleCRT()" id="crt-btn" class="px-2 sm:px-3 py-1.5 rounded-lg bg-arcade-panel border border-arcade-neonCyan/50 text-arcade-neonCyan text-[10px] sm:text-sm font-vt hover:bg-cyan-950 transition-all">
+                    EKRAAN: SEES
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <section class="relative py-20 px-4 overflow-hidden border-b border-purple-900/40">
+        <div class="max-w-5xl mx-auto text-center relative z-10 space-y-6">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-arcade-neonPink text-arcade-neonPink text-xs font-arcade tracking-wider bg-pink-950/20 backdrop-blur-md">
+                <span class="w-2 h-2 rounded-full bg-arcade-neonPink animate-ping"></span> OSKUS- JA ÕNNEMÄNGUD
+            </div>
+            
+            <h1 class="font-arcade text-3xl sm:text-5xl md:text-6xl text-white leading-snug">
+                RETRO MÄNGUD & <span class="neon-text-pink block mt-2">MÜNTIDE TEENIMINE</span>
+            </h1>
+
+            <p class="text-xl sm:text-2xl text-gray-300 max-w-2xl mx-auto font-light">
+            Oskusmängudest teenid münte; tasuta õnnemängud pakuvad skoori ilma panusteta!
+            </p>
+
+            <div class="flex flex-col sm:flex-row justify-center items-center gap-4 pt-4">
+                <button type="button" onclick="showGameCategory('skill')" class="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-arcade-neonPink to-purple-600 text-white font-arcade text-xs neon-box-pink hover:opacity-90 transition-all rounded-xl text-center">
+                    OSKUSMÄNGUD
+                </button>
+                <button type="button" onclick="showGameCategory('luck')" class="w-full sm:w-auto px-8 py-4 bg-purple-950 text-arcade-neonCyan border border-arcade-neonCyan font-arcade text-xs rounded-xl text-center hover:bg-purple-900">ÕNNEMÄNGUD</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="skill-games" class="py-16 max-w-7xl mx-auto px-4 w-full scroll-mt-24">
+        <div class="text-center mb-10 space-y-3 scroll-mt-28">
+            <div class="inline-flex px-4 py-2 rounded-full border border-arcade-neonCyan/60 bg-cyan-950/30 text-arcade-neonCyan font-arcade text-[10px]">OSKUSMÄNGUD · TEENI MÜNTE</div>
+            <p class="font-arcade text-[10px] text-arcade-neonYellow tracking-widest">KATEGOORIA 1</p><h2 class="font-arcade text-2xl sm:text-4xl neon-text-cyan">OSKUSMÄNGUD</h2><p class="text-xl text-gray-400">Teeni virtuaalseid münte mängimise ja saavutustega.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- Flappy Bird Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-arcade-neonPink transition-all duration-300 flex flex-col justify-between">
+                <div>
+                    <div class="h-44 rounded-xl bg-gradient-to-br from-blue-950/60 to-purple-950/60 border border-purple-800/50 flex items-center justify-center relative overflow-hidden mb-6 group-hover:shadow-[0_0_20px_rgba(255,0,127,0.3)] transition-all">
+                        <div class="absolute inset-0 bg-[radial-gradient(circle,_rgba(255,0,127,0.15)_0%,_transparent_70%)]"></div>
+                        <i class="fa-solid fa-dove text-6xl text-arcade-neonPink group-hover:scale-110 transition-transform"></i>
+                        <span class="absolute top-3 left-3 px-3 py-1 bg-arcade-neonPink text-black font-arcade text-[10px] rounded-md font-bold">OSAVUSMÄNG</span>
+                    </div>
+                    <h3 class="font-arcade text-base text-white mb-2">FLAPPY BIRD</h3>
+                    <p class="text-gray-300 text-base mb-6 leading-relaxed">Juhi lindu läbi torude. Iga läbitud toru annab 5 virtuaalset münti.</p>
+                </div>
+                <button onclick="launchGame('flappy')" class="w-full py-3.5 bg-arcade-neonPink text-white font-arcade text-xs rounded-xl neon-box-pink hover:bg-pink-600 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> MÄNGI FLAPPY
+                </button>
+            </div>
+
+            <!-- Tetris Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-arcade-neonYellow transition-all duration-300 flex flex-col justify-between">
+                <div>
+                    <div class="h-44 rounded-xl bg-gradient-to-br from-yellow-950/40 to-purple-950/60 border border-purple-800/50 flex items-center justify-center relative overflow-hidden mb-6 group-hover:shadow-[0_0_20px_rgba(255,230,0,0.3)] transition-all">
+                        <div class="absolute inset-0 bg-[radial-gradient(circle,_rgba(255,230,0,0.15)_0%,_transparent_70%)]"></div>
+                        <i class="fa-solid fa-cubes text-6xl text-arcade-neonYellow group-hover:scale-110 transition-transform"></i>
+                        <span class="absolute top-3 left-3 px-3 py-1 bg-arcade-neonYellow text-black font-arcade text-[10px] rounded-md font-bold">MÕISTATUS</span>
+                    </div>
+                    <h3 class="font-arcade text-base text-white mb-2">TETRIS KLASSIKA</h3>
+                    <p class="text-gray-300 text-base mb-6 leading-relaxed">Paiguta klotse. Iga eemaldatud rida annab 10 virtuaalset münti.</p>
+                </div>
+                <button onclick="launchGame('tetris')" class="w-full py-3.5 bg-arcade-neonYellow text-black font-arcade text-xs rounded-xl neon-box-yellow hover:bg-yellow-400 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> MÄNGI TETRIST
+                </button>
+            </div>
+
+            <!-- Snake Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-emerald-400 transition-all duration-300 flex flex-col justify-between">
+                <div><div class="h-44 rounded-xl bg-gradient-to-br from-emerald-950/50 to-purple-950/60 border border-emerald-700/50 flex items-center justify-center relative overflow-hidden mb-6">
+                    <i class="fa-solid fa-worm text-6xl text-emerald-400"></i><span class="absolute top-3 left-3 px-3 py-1 bg-emerald-400 text-black font-arcade text-[10px] rounded-md font-bold">KLASSIKA</span>
+                </div><h3 class="font-arcade text-base text-white mb-2">SNAKE</h3><p class="text-gray-300 text-base mb-6 leading-relaxed">Söö toitu ja kasva. Iga toit annab 3 münti; kiirus suureneb järk-järgult.</p></div>
+                <button onclick="launchGame('snake')" class="w-full py-3.5 bg-emerald-500 text-black font-arcade text-xs rounded-xl border-2 border-emerald-300 hover:bg-emerald-300 transition-all"><i class="fa-solid fa-play"></i> MÄNGI SNAKE'I</button>
+            </div>
+
+            <!-- Breakout Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-orange-400 transition-all duration-300 flex flex-col justify-between">
+                <div><div class="h-44 rounded-xl bg-gradient-to-br from-orange-950/50 to-purple-950/60 border border-orange-700/50 flex items-center justify-center relative overflow-hidden mb-6">
+                    <i class="fa-solid fa-table-tennis-paddle-ball text-6xl text-orange-400"></i><span class="absolute top-3 left-3 px-3 py-1 bg-orange-400 text-black font-arcade text-[10px] rounded-md font-bold">REKETIMÄNG</span>
+                </div><h3 class="font-arcade text-base text-white mb-2">BREAKOUT</h3><p class="text-gray-300 text-base mb-6 leading-relaxed">Purusta tellised, säästa elusid. Iga tellis annab 2 münti ja taseme läbimine 25.</p></div>
+                <button onclick="launchGame('breakout')" class="w-full py-3.5 bg-orange-500 text-black font-arcade text-xs rounded-xl border-2 border-orange-300 hover:bg-orange-300 transition-all"><i class="fa-solid fa-play"></i> MÄNGI BREAKOUT'I</button>
+            </div>
+
+            <!-- 2048 Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-fuchsia-400 transition-all duration-300 flex flex-col justify-between">
+                <div><div class="h-44 rounded-xl bg-gradient-to-br from-fuchsia-950/50 to-purple-950/60 border border-fuchsia-700/50 flex items-center justify-center relative overflow-hidden mb-6">
+                    <i class="fa-solid fa-border-all text-6xl text-fuchsia-400"></i><span class="absolute top-3 left-3 px-3 py-1 bg-fuchsia-400 text-black font-arcade text-[10px] rounded-md font-bold">MÕISTATUS</span>
+                </div><h3 class="font-arcade text-base text-white mb-2">2048</h3><p class="text-gray-300 text-base mb-6 leading-relaxed">Ühenda klotsid. Ühekordsed mänguauhinnad: 128 = 10, 256 = 20, 512 = 40, 1024 = 80, 2048 = 150 münti.</p></div>
+                <button onclick="launchGame('2048')" class="w-full py-3.5 bg-fuchsia-500 text-white font-arcade text-xs rounded-xl border-2 border-fuchsia-300 hover:bg-fuchsia-400 transition-all"><i class="fa-solid fa-play"></i> MÄNGI 2048</button>
+            </div>
+
+            <!-- Ping Pong Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-arcade-neonCyan transition-all duration-300 flex flex-col justify-between">
+                <div>
+                    <div class="h-44 rounded-xl bg-gradient-to-br from-cyan-950/40 to-purple-950/60 border border-purple-800/50 flex items-center justify-center relative overflow-hidden mb-6 group-hover:shadow-[0_0_20px_rgba(0,240,255,0.3)] transition-all">
+                        <div class="absolute inset-0 bg-[radial-gradient(circle,_rgba(0,240,255,0.15)_0%,_transparent_70%)]"></div>
+                        <i class="fa-solid fa-table-tennis-paddle-ball text-6xl text-arcade-neonCyan group-hover:scale-110 transition-transform"></i>
+                        <span class="absolute top-3 left-3 px-3 py-1 bg-arcade-neonCyan text-black font-arcade text-[10px] rounded-md font-bold">KLASSIKA 1972</span>
+                    </div>
+                    <h3 class="font-arcade text-base text-white mb-2">VANA PING PONG</h3>
+                    <p class="text-gray-300 text-base mb-6 leading-relaxed">Esimesena 5 punktini. Matši võit annab 100 virtuaalset münti.</p>
+                </div>
+                <button onclick="launchGame('pong')" class="w-full py-3.5 bg-arcade-neonCyan text-black font-arcade text-xs rounded-xl neon-box-cyan hover:bg-cyan-400 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> MÄNGI PONGI
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section id="luck-games" class="hidden py-16 border-t border-b border-arcade-neonPink/30 bg-purple-950/20 scroll-mt-24">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="text-center mb-10 space-y-3">
+                <div class="inline-flex px-4 py-2 rounded-full border border-arcade-neonPink/60 bg-pink-950/30 text-arcade-neonPink font-arcade text-[10px]">ÕNNEMÄNGUD · MÜNDIPANUSED</div>
+                <h2 class="font-arcade text-2xl sm:text-4xl neon-text-pink">ÕNNEMÄNGUD</h2>
+                <p class="text-xl text-gray-400">Kasuta oskusmängudest teenitud virtuaalseid münte panuseks. Võidu korral lisatakse väljamakse rahakotti.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
+            <!-- Mines Casino Game Card -->
+            <div class="arcade-glass rounded-2xl p-6 relative group hover:border-arcade-neonYellow transition-all duration-300 flex flex-col justify-between border-2 border-arcade-neonYellow/50">
+                <div>
+                    <div class="h-44 rounded-xl bg-gradient-to-br from-yellow-950/60 to-purple-950/60 border border-yellow-500/40 flex items-center justify-center relative overflow-hidden mb-6 group-hover:shadow-[0_0_20px_rgba(255,230,0,0.4)] transition-all">
+                        <div class="absolute inset-0 bg-[radial-gradient(circle,_rgba(255,230,0,0.2)_0%,_transparent_70%)]"></div>
+                        <i class="fa-solid fa-bomb text-6xl text-arcade-neonYellow group-hover:scale-110 transition-transform"></i>
+                        <span class="absolute top-3 left-3 px-3 py-1 bg-arcade-neonYellow text-black font-arcade text-[10px] rounded-md font-bold">ÕNNEMÄNG</span>
+                    </div>
+                    <h3 class="font-arcade text-base text-white mb-2">MINES</h3>
+                    <p class="text-gray-300 text-base mb-6 leading-relaxed">Panusta teenitud münte. Iga turvaruut kasvatab võimalikku väljamakset; miin kaotab panuse.</p>
+                </div>
+                <button onclick="launchGame('mines')" class="w-full py-3.5 bg-arcade-neonYellow text-black font-arcade text-xs rounded-xl neon-box-yellow hover:bg-yellow-300 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-play"></i> MÄNGI MINES
+                </button>
+            </div>
+                <div class="arcade-glass rounded-2xl p-6 relative group hover:border-arcade-neonPink transition-all duration-300 flex flex-col justify-between">
+                    <div>
+                        <div class="h-44 rounded-xl bg-gradient-to-br from-pink-950/50 to-cyan-950/50 border border-pink-700/50 flex items-center justify-center relative overflow-hidden mb-6">
+                            <i class="fa-solid fa-circle-down text-6xl text-arcade-neonPink group-hover:scale-110 transition-transform"></i>
+                            <span class="absolute top-3 left-3 px-3 py-1 bg-arcade-neonPink text-white font-arcade text-[10px] rounded-md font-bold">VABA MÄNG</span>
+                        </div>
+                        <h3 class="font-arcade text-base text-white mb-2">PLINKO / PALLILANGUS</h3>
+                        <p class="text-gray-300 text-base mb-4 leading-relaxed">Vali mündipanus ja lase pallil alla veereda. Väljamakse sõltub kordajast: 0×, 0,5×, 1×, 2×, 5× või 10×.</p>
+                        <div class="text-sm text-arcade-neonYellow font-vt">Mängus kasutatakse ainult virtuaalseid münte.</div>
+                    </div>
+                    <button onclick="launchGame('plinko')" class="mt-6 w-full py-3.5 bg-arcade-neonPink text-white font-arcade text-xs rounded-xl neon-box-pink hover:bg-pink-600 transition-all"><i class="fa-solid fa-play"></i> MÄNGI PLINKO'D</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+<!-- Game Modal Container -->
+    <div id="game-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md hidden p-4">
+        <div class="arcade-glass rounded-2xl w-full p-3 sm:p-5 relative flex flex-col items-center shadow-2xl border-2 border-arcade-neonPurple">
+            <div class="w-full flex justify-between items-center mb-4">
+                <h3 id="game-modal-title" class="font-arcade text-sm sm:text-lg text-arcade-neonYellow">MÄNG</h3>
+                <button onclick="closeGameModal()" class="w-10 h-10 rounded-full bg-purple-950 border border-arcade-neonPink text-arcade-neonPink flex items-center justify-center hover:bg-pink-950 transition-all font-arcade">
+                    ✕
+                </button>
+            </div>
+            
+            <div id="game-container" class="w-full bg-black/90 rounded-xl border border-purple-800 flex flex-col items-center justify-center relative min-h-0 flex-1">
+            </div>
+
+            <div id="game-instructions" class="mt-4 text-center text-gray-300 text-base">
+                Juhtimine: Kasuta nuppe või klaviatuuri.
+            </div>
+        </div>
+    </div>
+
+    <!-- One-time Welcome Bonus Modal -->
+    <div id="coin-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden p-4">
+        <div class="arcade-glass p-8 max-w-md w-full rounded-2xl text-center relative border-2 border-arcade-neonYellow">
+            <div class="w-16 h-16 rounded-full bg-yellow-500/10 text-arcade-neonYellow border-2 border-arcade-neonYellow flex items-center justify-center mx-auto mb-4 text-2xl animate-bounce">
+                <i class="fa-solid fa-coins"></i>
+            </div>
+            <h3 class="font-arcade text-lg text-arcade-neonYellow mb-3">TASUTA MÜNDID</h3>
+            <p class="text-xl text-gray-300 mb-6">Kas soovid kasutada oma virtuaalsesse rahakotti ühekordset tasuta +250 mündi boonust?</p>
+            <div class="flex gap-3">
+                <button onclick="claimBonusCoins(); closeCoinModal();" class="flex-1 py-3 bg-arcade-neonYellow text-black font-arcade text-xs rounded-xl neon-box-yellow hover:bg-yellow-300 transition-all font-bold">
+                    LISA +250 MÜNTI
+                </button>
+                <button onclick="closeCoinModal()" class="px-4 py-3 bg-purple-950 text-arcade-neonPink border border-arcade-neonPink rounded-xl font-arcade text-xs hover:bg-pink-950 transition-all">
+                    SULGE
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script src="arcade.js"></script>
+</body>
+</html>
